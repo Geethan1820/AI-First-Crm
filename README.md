@@ -1,211 +1,113 @@
-# AI-First CRM — HCP Log Interaction Module
+AI-First CRM HCP Module – Log Interaction Screen
 
-> A split-screen, AI-driven CRM system where a **LangGraph + Groq LLM agent** automatically fills a structured form from natural language meeting notes typed into an AI chat panel.
+An AI-powered Healthcare Professional (HCP) Customer Relationship Management (CRM) module that enables field representatives to log doctor interactions using natural language. Built with React, Redux, FastAPI, LangGraph, Groq LLM, and SQLAlchemy, the system automatically converts conversational notes into structured CRM records.
 
----
+Project Objective
 
-## Overview
+This project implements an AI-First CRM workflow where users interact with an AI Assistant instead of manually filling CRM forms.
 
-Traditional CRM systems require sales representatives to manually fill out form fields after every doctor visit. This project replaces that workflow with an **AI-First approach**:
+The AI Assistant:
 
-1. The rep types natural language notes into the **AI Assistant chat** (right panel).
-2. A **LangGraph agent** detects the intent and routes to one of **5 dedicated tools**.
-3. The LLM extracts and structures the data into **10 CRM fields**.
-4. The **left panel form auto-populates in real-time** — completely read-only, driven only by AI.
-5. The rep reviews and clicks **Save Interaction** to commit to the database.
+Understands natural language interaction notes
+Extracts structured CRM data
+Automatically populates a read-only interaction form
+Allows conversational editing of existing records
+Retrieves HCP interaction history
+Identifies missing information
+Recommends next best actions
 
----
+This approach reduces manual data entry and improves the efficiency of healthcare field representatives.
 
-## Tech Stack
+Key Features
+AI-Controlled Form Population
 
-| Layer | Technology |
-|---|---|
-| Frontend | React 18, Redux Toolkit, Vite, Vanilla CSS |
-| Backend | FastAPI, Python 3.10+ |
-| AI Agent | LangGraph (StateGraph), LangChain |
-| LLM | Groq API — `gemma2-9b-it` + `llama-3.1-8b-instant` (JSON mode) |
-| Database | SQLAlchemy + SQLite (zero-setup, upgradeable to PostgreSQL) |
+Users do not manually fill the form.
 
----
+Interaction details are extracted from chat conversations and automatically populated into the CRM form.
 
-## Architecture
+LangGraph Agent Workflow
 
-```
-React Frontend (Vite)
-       │
-       │  POST /chat  { message, current_form_data }
-       ▼
-FastAPI Backend
-       │
-       ▼
+A LangGraph-powered agent determines user intent and routes requests to the appropriate tool.
+
+Five AI Tools
+1. Log Interaction
+
+Converts natural language meeting notes into structured CRM interaction records.
+
+2. Edit Interaction
+
+Updates existing interaction fields through conversational corrections.
+
+3. Search HCP History
+
+Retrieves previous interactions with a specific healthcare professional.
+
+4. Clarify Missing Information
+
+Detects incomplete interaction details and requests additional information.
+
+5. Next Best Action Recommendation
+
+Provides AI-generated follow-up recommendations based on interaction context.
+
+Technology Stack
+Frontend
+React
+Redux Toolkit
+Vite
+Inter Font
+Backend
+FastAPI
+Python
+SQLAlchemy
+AI Layer
+LangGraph
+LangChain
+Groq API
+Gemma2-9B-IT
+Database
+SQLite (Default)
+PostgreSQL Compatible
+AI-First Workflow
+User Chat Input
+       ↓
+AI Assistant
+       ↓
 LangGraph Agent
-  ┌─────────────────────┐
-  │  Node 1             │
-  │  Intent Classifier  │  ← keyword routing
-  └────────┬────────────┘
-           │ selected_tool
-  ┌────────▼────────────┐
-  │  Node 2             │
-  │  Tool Executor      │  ← calls the right tool
-  └────────┬────────────┘
-           │
-  ┌────────▼──────────────────────────────┐
-  │  Tool 1: Log Interaction              │
-  │  Tool 2: Edit Interaction             │  ← Groq LLM
-  │  Tool 3: Search HCP History           │
-  │  Tool 4: Clarify Missing Information  │
-  │  Tool 5: Next Best Action             │
-  └───────────────────────────────────────┘
-           │
-           ▼
-  { reply, extracted_data, tool_used }
-           │
-           ▼
-  Redux updates form state → Left panel renders
-```
+       ↓
+Tool Selection
+       ↓
+Groq LLM Processing
+       ↓
+Structured CRM Data
+       ↓
+Redux State Update
+       ↓
+Read-Only Interaction Form
+       ↓
+Save Interaction
+Assignment Requirements Covered
 
----
+✅ React Frontend
 
-## LangGraph Tools
+✅ Redux State Management
 
-| # | Tool | Triggered By | What It Does |
-|---|---|---|---|
-| 1 | **Log Interaction** | Full meeting notes | Extracts all 10 fields from natural language into the form |
-| 2 | **Edit Interaction** | "Correction…", "Actually…", "Wrong name…" | Updates only the fields mentioned, preserves the rest |
-| 3 | **Search HCP History** | "Show previous…", "History of Dr. X" | Queries DB for past interactions with the named doctor |
-| 4 | **Clarify Missing Info** | Vague/incomplete messages | Identifies missing mandatory fields and asks targeted questions |
-| 5 | **Next Best Action** | "What next?", "Recommend…", "Suggest…" | Generates 3 AI-recommended follow-up actions |
+✅ FastAPI Backend
 
----
+✅ LangGraph Agent Framework
 
-## Form Fields (AI-Populated, Read-Only)
+✅ Groq LLM Integration
 
-```
-HCP Name          | Interaction Type
-Date              | Time
-Attendees
-Topics Discussed
-Materials Shared  | Observed Sentiment
-Outcomes / Decisions
-Follow-up Actions (Next Steps)
-```
+✅ SQL Database Integration
 
----
+✅ Five LangGraph Tools
 
-## Quick Start
+✅ AI-Driven Form Population
 
-### Prerequisites
-- Python 3.10+
-- Node.js 18+
-- A free [Groq API Key](https://console.groq.com/)
+✅ Conversational Editing
 
----
+✅ HCP Interaction History
 
-### 1 — Backend Setup
+✅ Read-Only CRM Form
 
-```bash
-cd backend
-
-# Create and activate virtual environment
-python -m venv venv
-
-# Windows
-venv\Scripts\activate
-# macOS/Linux
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Configure API key
-cp .env.example .env
-# → Open backend/.env and paste your GROQ_API_KEY
-```
-
-**`backend/.env`**
-```env
-GROQ_API_KEY=gsk_your_actual_groq_api_key_here
-```
-
-```bash
-# Start backend server
-uvicorn main:app --reload --port 8000
-```
-
-Backend → `http://localhost:8000`  
-Swagger API Docs → `http://localhost:8000/docs`
-
----
-
-### 2 — Frontend Setup
-
-```bash
-cd frontend
-
-npm install
-npm run dev
-```
-
-Frontend → `http://localhost:5173`
-
----
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|---|---|---|
-| `POST` | `/chat` | Main agent endpoint. Sends message + form state, receives AI reply + updated fields + tool used |
-| `POST` | `/save-interaction` | Persists the verified form to the database |
-| `GET` | `/interactions` | Returns all saved interaction records |
-| `GET` | `/hcp-history/{name}` | Filters past interactions by doctor name |
-| `GET` | `/hcps` | Lists seeded sample HCP records |
-
----
-
-## Example Usage
-
-**Log a meeting:**
-> "Today I met Dr. Smith at Apollo Hospital. We discussed CardioVasc Pro efficacy. The sentiment was positive and I shared the product brochure."
-
-**Edit a field:**
-> "Actually the doctor's name was Dr. Johnson, not Dr. Smith."
-
-**Search history:**
-> "Show previous interactions with Dr. Smith."
-
-**Get recommendations:**
-> "What should I do next after this meeting?"
-
-**Clarify missing info:**
-> "Met a doctor today." ← AI asks which doctor, what was discussed, etc.
-
----
-
-## Project Structure
-
-```
-AICRMProject/
-├── backend/
-│   ├── main.py          # FastAPI app & all endpoints
-│   ├── agent.py         # LangGraph StateGraph — 2-node pipeline
-│   ├── tools.py         # All 5 LangGraph tool implementations
-│   ├── models.py        # SQLAlchemy ORM models (HCP, Interaction)
-│   ├── schemas.py       # Pydantic request/response schemas
-│   ├── database.py      # DB engine + session setup
-│   ├── requirements.txt # Python dependencies
-│   └── .env.example     # API key template
-└── frontend/
-    ├── src/
-    │   ├── App.jsx
-    │   ├── index.css              # All styles
-    │   ├── components/
-    │   │   ├── InteractionPage.jsx  # Layout + header + history modal
-    │   │   ├── InteractionForm.jsx  # Left panel — read-only form
-    │   │   └── ChatPanel.jsx        # Right panel — AI chat interface
-    │   └── store/
-    │       ├── store.js             # Redux store setup
-    │       └── interactionSlice.js  # All async thunks + state reducers
-    ├── index.html
-    ├── package.json
-    └── vite.config.js
-```
+✅ Split-Screen User Interface
