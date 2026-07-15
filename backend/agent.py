@@ -69,8 +69,8 @@ def classify_intent_node(state: AgentState) -> Dict[str, Any]:
         return {"selected_tool": "recommend_next_action"}
 
     # ----- Tool 4: Clarify Missing Information -----
-    # Triggered when the message is very short or seems incomplete
-    # (no discussion topics, no outcomes, no materials mentioned)
+    # Triggered when the message is very short, seems incomplete,
+    # or mentions a doctor without a proper name.
     clarify_keywords = ["incomplete", "missing", "not sure", "forgot"]
     word_count = len(user_msg.split())
     has_substance = any(k in user_msg for k in [
@@ -79,11 +79,29 @@ def classify_intent_node(state: AgentState) -> Dict[str, Any]:
         "sample", "report", "product", "positive", "negative", "neutral"
     ])
 
+    # Detect vague doctor references — no actual name given
+    vague_doctor_phrases = [
+        "a doctor", "some doctor", "one doctor", "the doctor",
+        "a physician", "some physician", "met doctor",
+        "met a doc", "visited a doctor", "saw a doctor"
+    ]
+    has_vague_doctor = any(phrase in user_msg for phrase in vague_doctor_phrases)
+
+    # Check if a proper doctor name (e.g., "Dr. Smith", "Dr John") is present
+    import re as _re
+    has_proper_doctor_name = bool(_re.search(
+        r"(?:dr\.?\s+|doctor\s+)([a-z]{2,})", user_msg, _re.IGNORECASE
+    )) and not has_vague_doctor
+
     if any(k in user_msg for k in clarify_keywords):
         return {"selected_tool": "clarify_missing_information"}
 
+    # Vague doctor mention without a proper name → ask for details
+    if has_vague_doctor and not has_proper_doctor_name:
+        return {"selected_tool": "clarify_missing_information"}
+
     # Short messages with no substance → ask for more info
-    if word_count < 6 and not has_substance:
+    if word_count < 10 and not has_substance and not has_proper_doctor_name:
         return {"selected_tool": "clarify_missing_information"}
 
     # ----- Tool 1: Log Interaction (default) -----

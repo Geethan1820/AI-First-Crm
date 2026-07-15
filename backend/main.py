@@ -1,5 +1,6 @@
 import os
 from typing import List
+from contextlib import asynccontextmanager
 from fastapi import FastAPI, Depends, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -23,24 +24,8 @@ from agent import run_agent
 # Create Database tables automatically on startup
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(
-    title="AI-First CRM HCP Log Interaction Module",
-    description="Backend API powered by FastAPI, LangGraph, Groq (gemma2-9b-it), and SQLAlchemy",
-    version="1.0.0"
-)
-
-# Enable CORS for React frontend cross-origin requests
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.on_event("startup")
-def seed_initial_hcp_data():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     """Seed sample HCP doctor records into DB for demo search testing."""
     db = next(get_db())
     if db.query(HCP).count() == 0:
@@ -52,6 +37,23 @@ def seed_initial_hcp_data():
         db.add_all(sample_hcps)
         db.commit()
     db.close()
+    yield
+
+app = FastAPI(
+    title="AI-First CRM HCP Log Interaction Module",
+    description="Backend API powered by FastAPI, LangGraph, Groq (gemma2-9b-it), and SQLAlchemy",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# Enable CORS for frontend communication
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")
@@ -71,7 +73,7 @@ def chat_with_agent(payload: ChatRequest):
     if not payload.message.strip():
         raise HTTPException(status_code=400, detail="Message content cannot be empty.")
     
-    current_dict = payload.current_form_data.dict() if payload.current_form_data else None
+    current_dict = payload.current_form_data.model_dump() if payload.current_form_data else None
 
     # Call LangGraph Agent
     result = run_agent(
@@ -97,9 +99,34 @@ def save_interaction(interaction_in: InteractionCreate, db: Session = Depends(ge
     """
     Persists verified interaction details into the SQLite/PostgreSQL database.
     This is an explicit user action performed after review.
+    Includes deduplication: skips save if an identical record (same HCP + date + topics) exists.
     """
     if not interaction_in.hcp_name.strip():
         raise HTTPException(status_code=400, detail="HCP Name is required before saving interaction.")
+
+    if not (interaction_in.date or "").strip():
+        raise HTTPException(status_code=400, detail="Date is required before saving interaction.")
+
+    # Deduplication check: prevent saving the exact same interaction twice
+    existing = db.query(Interaction).filter(
+        Interaction.hcp_name.ilike(interaction_in.hcp_name.strip()),
+        Interaction.date == (interaction_in.date or "").strip(),
+        Interaction.topics_discussed == (interaction_in.topics_discussed or "").strip()
+    ).first()
+
+    if existing:
+        # Update the existing record instead of creating a duplicate
+        existing.interaction_type = interaction_in.interaction_type or existing.interaction_type
+        existing.time = interaction_in.time or existing.time
+        existing.attendees = interaction_in.attendees or existing.attendees
+        existing.materials_shared = interaction_in.materials_shared or existing.materials_shared
+        existing.sentiment = interaction_in.sentiment or existing.sentiment
+        existing.outcomes = interaction_in.outcomes or existing.outcomes
+        existing.follow_up_actions = interaction_in.follow_up_actions or existing.follow_up_actions
+        existing.summary = interaction_in.summary or existing.summary
+        db.commit()
+        db.refresh(existing)
+        return existing
 
     new_interaction = Interaction(
         hcp_name=interaction_in.hcp_name,
